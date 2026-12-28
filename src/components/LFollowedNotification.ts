@@ -8,7 +8,7 @@ export function LFollowedNotification(n: Notification) {
     }),
     el = h('div', null, [profileLink])
 
-  el.innerHTML += ' followed you'
+  el.append(' followed you')
 
   return { el }
 }

@@ -1,16 +1,15 @@
 import type { Notification } from '../types/shared'
 import { fetchJson } from '../utils/fetch.ts'
-import { appConfig } from '../core/config'
+import { server } from '../core/config'
 import { createSignal } from '../utils/signal'
 
 function createNotificationManager() {
-  let { server } = appConfig,
-    notifications = createSignal<Notification[]>([])
+  let notifications = createSignal<Notification[]>([])
 
   async function getNotifications() {
     try {
       let res = await fetchJson<Notification[]>(
-        `${server()}/api/v1/notifications?limit=30`,
+        `${server}/api/v1/notifications?limit=30`,
         {
           withCredentials: true,
         },
@@ -23,7 +22,7 @@ function createNotificationManager() {
 
   async function dismissAll() {
     try {
-      await fetchJson(`${server()}/api/v1/notifications/clear`, {
+      await fetchJson(`${server}/api/v1/notifications/clear`, {
         method: 'post',
         withCredentials: true,
       })

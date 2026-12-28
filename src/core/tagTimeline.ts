@@ -2,7 +2,7 @@ import { getTagTimeline } from '../api/timeline'
 import { Status } from '../types/shared'
 import { last } from '../utils/arrays'
 import { createSignal } from '../utils/signal'
-import { appConfig } from './config'
+import { server } from './config'
 
 export function tagTimeline() {
   let maxId: string = '',
@@ -12,7 +12,7 @@ export function tagTimeline() {
   async function loadStatuses(tagText: string) {
     loading(true)
     const resp = await getTagTimeline(tagText, {
-      server: appConfig.server(),
+      server: server,
       params: { max_id: maxId },
     })
 

@@ -8,7 +8,7 @@ import { fmtDate } from '../utils/dates'
 import { LAvatar } from './Avatar'
 import { LStatusButtons } from './LStatusButtons'
 import type { ActionPermissions } from './LStatusButtons'
-import { parseContent, noop } from '../utils/shared'
+import { content, webUrl, noop } from '../utils/shared'
 import { LButton } from './LButton'
 import { LProfileLink } from './LProfileLink'
 
@@ -48,7 +48,7 @@ export function LStatus(opts: StatusProps) {
   function onShowSensitiveClick() {
     const attachments = getAttachmentsEl()
     _status.content &&
-      el.insertBefore(h('div', { innerHTML: _status.content }), sensitiveEl!)
+      el.insertBefore(content(_status.content, _status.mentions), sensitiveEl!)
     attachments && el.insertBefore(attachments, sensitiveEl!)
     sensitiveEl!.remove()
   }
@@ -69,14 +69,11 @@ export function LStatus(opts: StatusProps) {
 
   let statusContent = _status.sensitive
     ? undefined
-    : h('div', {
-        className: ['content'],
-        innerHTML: parseContent(_status),
-      })
+    : content(_status.content, _status.mentions)
 
   let linkToAccount = a(
     'profileLink',
-    _status.account?.url,
+    webUrl(_status.account?.url),
     _status.account?.acct || '',
   )
 
@@ -97,6 +94,7 @@ export function LStatus(opts: StatusProps) {
   function attachmentNode(
     attachment: MediaAttachment,
   ): HTMLElement | undefined {
+    if (!webUrl(attachment.url)) return
     if (attachment.type === 'image')
       return h(
         'a',
@@ -104,6 +102,7 @@ export function LStatus(opts: StatusProps) {
           attrs: {
             href: attachment.url,
             target: '_blank',
+            rel: 'noopener noreferrer',
           },
           className: 'linkAttachment',
         },
@@ -111,7 +110,7 @@ export function LStatus(opts: StatusProps) {
           h('img', {
             className: 'imageAttachment',
             attrs: {
-              src: attachment.preview_url ?? attachment.url,
+              src: webUrl(attachment.preview_url ?? '') || attachment.url,
               alt: attachment.description ?? '',
               loading: 'lazy',
             },

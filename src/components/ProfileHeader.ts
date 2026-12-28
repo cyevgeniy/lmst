@@ -1,3 +1,4 @@
+import { content, webUrl } from '../utils/shared'
 import { childs, div, h, useCommonEl } from '../utils/dom'
 import type { Account } from '../types/shared'
 import { LAvatar } from './Avatar'
@@ -7,7 +8,7 @@ import { useProfileRelation } from '../utils/useProfileRelation'
 import { user, isLoaded } from '../core/user'
 
 function openOriginalSite(url: string): void {
-  url && window.open(`${url}`, '_blank')
+  url && window.open(url, '_blank', 'noopener,noreferrer')
 }
 
 export function LProfileHeader(account?: Account) {
@@ -64,18 +65,21 @@ export function LProfileHeader(account?: Account) {
    */
   async function update(account?: Account) {
     displayNameEl.innerText = account?.display_name ?? ''
-    noteEl.innerHTML = account?.note ?? ''
+    noteEl.replaceChildren(content(account?.note ?? ''))
     avatar.img = account?.avatar ?? ''
-    url = account?.url ?? ''
+    url = webUrl(account?.url ?? '')
 
     account?.fields.forEach((field) => {
       childs(fieldsEl, [
         div('phFieldItem', [
-          h('div', {
-            className: ['name', field.verified_at ? 'verified' : ''],
-            innerHTML: field.name,
-          }),
-          h('div', { className: 'value', innerHTML: field.value }),
+          h(
+            'div',
+            {
+              className: ['name', field.verified_at ? 'verified' : ''],
+            },
+            field.name,
+          ),
+          content(field.value, [], 'value'),
         ]),
       ])
     })
@@ -85,7 +89,7 @@ export function LProfileHeader(account?: Account) {
     else showOriginalSite()
 
     // Don't show 'follow'/'unfollow' on your own profile
-    if (account && user().id !== account.id && isLoaded()) {
+    if (account && user()?.id !== account.id && isLoaded()) {
       updateRelation((id = account.id))
     }
   }

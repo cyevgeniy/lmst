@@ -81,7 +81,14 @@ export let span = (className: string | string[], text: string): HTMLElement =>
   h('span', { className }, text)
 
 export let a = (className: string | string[], href: string, text: string) =>
-  h('a', { className, attrs: { href, target: '_blank' } }, text)
+  h(
+    'a',
+    {
+      className,
+      attrs: { href, target: '_blank', rel: 'noopener noreferrer' },
+    },
+    text,
+  )
 
 export let hide = (el: HTMLElement) => (el.style.display = 'none')
 

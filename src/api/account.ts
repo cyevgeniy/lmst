@@ -1,4 +1,4 @@
-import { appConfig } from '../core/config'
+import { server, session } from '../core/config'
 import { success, fail, getQueryParams } from '../utils/api'
 import { fetchJson } from '../utils/fetch'
 import type { ApiResult } from '../utils/api'
@@ -6,10 +6,8 @@ import type { Account, Status, StatusesParams } from '../types/shared.d'
 import type { Relationship } from '../types/shared.d'
 import { logErr } from '../utils/errors'
 
-let { server } = appConfig
-
 export async function lookupAccount(webfinger: string): Promise<Account> {
-  let url = `${server()}/api/v1/accounts/lookup/?acct=${webfinger}`,
+  let url = `${server}/api/v1/accounts/lookup/?acct=${webfinger}`,
     resp = await fetch(url)
 
   if (resp.ok) return resp.json()
@@ -18,7 +16,7 @@ export async function lookupAccount(webfinger: string): Promise<Account> {
 }
 
 export async function getAccount(id: string): Promise<Account> {
-  let url = `${server()}/api/v1/accounts/${id}`,
+  let url = `${server}/api/v1/accounts/${id}`,
     resp = await fetch(url)
 
   if (resp.status === 200) return resp.json()
@@ -31,12 +29,12 @@ export async function getStatuses(
   params: StatusesParams = {},
 ) {
   let prm = getQueryParams(params),
-    url = `${server()}/api/v1/accounts/${accountId}/statuses${prm}`
+    url = `${server}/api/v1/accounts/${accountId}/statuses${prm}`
 
   //
   try {
     let resp = await fetchJson<Status[]>(url, {
-      withCredentials: true,
+      withCredentials: !!session,
     })
 
     return success(resp)
@@ -49,7 +47,7 @@ export async function getRelation(
   id: Account['id'],
 ): Promise<ApiResult<Relationship>> {
   let res: ApiResult<Relationship>
-  let url = `${server()}/api/v1/accounts/relationships?id[]=${id}`
+  let url = `${server}/api/v1/accounts/relationships?id[]=${id}`
 
   try {
     let r = await fetchJson<Relationship[]>(url, {

@@ -1,6 +1,7 @@
-import { childs, div, h, hide, show } from '../utils/dom'
+import { server as home } from '../core/config'
+import { childs, div, h } from '../utils/dom'
 import { on } from '../utils/signal'
-import { user, isLoaded as isUserLoaded } from '../core/user'
+import { isLoaded as isUserLoaded } from '../core/user'
 import { Status } from '../types/shared'
 import { LStatus } from '../components/LStatus'
 import { LStatusesList } from '../components/LStatusesList'
@@ -23,6 +24,7 @@ export function createStatusPage(
     descendantsRoot = div('status-descendants'),
     statusesList = LStatusesList({
       root: descendantsRoot,
+      server,
       statuses: [],
     }),
     statusRoot = div(''),
@@ -55,7 +57,7 @@ export function createStatusPage(
     }
 
   async function addReplyBlock() {
-    if (!isUserLoaded()) return
+    if (!isUserLoaded() || server !== home) return
 
     replyTextArea = h('textarea', {
       attrs: {
@@ -103,11 +105,6 @@ export function createStatusPage(
       preview.el,
     ])
   }
-
-  on(user, (_) => {
-    if (!isUserLoaded()) hide(replyToStatus)
-    else show(replyToStatus)
-  })
 
   async function loadStatus() {
     const resp = await getStatus(statusId, {

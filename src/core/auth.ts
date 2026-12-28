@@ -1,113 +1,141 @@
-import type { Token } from '../api/app'
-import { store } from './store'
-import { Account } from '../types/shared'
-import { type ApiResult, fail, success } from '../utils/api'
-import { logErr } from '../utils/errors'
 import { fetchJson } from '../utils/fetch'
-import { searchParams } from '../utils/url'
-import { app } from './app'
-import { appConfig } from './config'
+import { current, save, session } from './config'
 
-let TOKEN_KEY = 'token'
-
-let token: Token | undefined
-
-function loadTokenFromStore() {
-  let ut = store.getItem(TOKEN_KEY)
-  return (token = ut ? (JSON.parse(ut) as Token) : undefined)
+const redirect_uri =
+  (import.meta.env.VITE_BASE_URL || location.origin).replace(/\/$/, '') +
+  '/oauth'
+const scope =
+  'read write:statuses write:media write:follows write:notifications'
+const pending = 'lmst-login'
+function registration() {
+  return JSON.parse(sessionStorage.getItem('lmst-app') || 'null')
 }
 
-/**
- * Clears token info
- */
-export function clearTokenInfo() {
-  token = undefined
-  store.removeItem(TOKEN_KEY)
+export function normalize(input: string) {
+  const host = input
+    .trim()
+    .replace(/^https:\/\//i, '')
+    .replace(/\/$/, '')
+  if (!host || /[\s\\/?#@]/.test(host)) throw Error()
+  return new URL('https://' + host).origin
 }
 
-/**
- * Returns previously obtained user token
- * @returns Token
- */
-export function getToken(): Token | undefined {
-  return token || loadTokenFromStore()
+// Both inputs are 32 bytes, so their base64 encoding ends with one padding character.
+function encode(bytes: Uint8Array) {
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .slice(0, -1)
+}
+function random() {
+  return encode(crypto.getRandomValues(new Uint8Array(32)))
 }
 
-export async function authorize() {
-  const res = await app.registerApp()
-  if (res.ok) {
-    // TODO: verify credentials and handle errors?
-    let clientId = res.value.appInfo.client_id,
-      params = {
-        response_type: 'code',
-        redirect_uri: `${appConfig.baseUrl}/oauth`,
-        client_id: clientId,
-        scope: 'read write push',
-      },
-      sp = searchParams(params)
-
-    window.location.replace(`${appConfig.server()}/oauth/authorize?${sp}`)
-  }
+function post(url: string, params: Record<string, string>) {
+  return fetchJson(url, {
+    method: 'POST',
+    redirect: 'error',
+    body: new URLSearchParams(params),
+  })
 }
 
-export async function getUserToken(code: string): Promise<ApiResult<Token>> {
-  if (!code) return fail('Code is empty')
-
-  let _token = getToken()
-
-  if (_token) return success(_token)
-
-  let appRes = await app.registerApp()
-
-  if (!appRes.ok) {
-    return appRes
-  }
-
-  let params = {
-      grant_type: 'authorization_code',
-      code,
-      client_id: appRes.value.appInfo.client_id,
-      client_secret: appRes.value.appInfo.client_secret,
-      redirect_uri: `${appConfig.baseUrl}/oauth`,
-      scope: 'read write follow push',
-    },
-    sp = searchParams(params)
-
-  try {
-    const r = await fetch(`${appConfig.server()}/oauth/token?${sp}`, {
-      method: 'POST',
+export async function authorizationUrl(input: string) {
+  if (new URL(redirect_uri).origin !== location.origin) throw Error()
+  const origin = normalize(input)
+  const metadata = await fetchJson(
+    origin + '/.well-known/oauth-authorization-server',
+    { redirect: 'error' },
+  )
+  if (
+    !Array.isArray(metadata.code_challenge_methods_supported) ||
+    !metadata.code_challenge_methods_supported.includes('S256')
+  )
+    throw Error()
+  // Cache only the latest registration, keyed by server and redirect URI.
+  const key = origin + ' ' + redirect_uri
+  const cached = registration()
+  const { client_id, client_secret } =
+    cached?.key === key
+      ? cached
+      : await post(origin + '/api/v1/apps', {
+          client_name: 'lmst',
+          redirect_uris: redirect_uri,
+          scopes: scope,
+        })
+  if (!client_id || !client_secret) throw Error()
+  sessionStorage.setItem(
+    'lmst-app',
+    JSON.stringify({ key, client_id, client_secret }),
+  )
+  const state = random(),
+    code_verifier = random()
+  const hash = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(code_verifier),
+  )
+  sessionStorage.setItem(
+    pending,
+    JSON.stringify({
+      origin,
+      redirect_uri,
+      client_id,
+      state,
+      code_verifier,
+      expires: Date.now() + 600000,
+    }),
+  )
+  return (
+    origin +
+    '/oauth/authorize?' +
+    new URLSearchParams({
+      response_type: 'code',
+      client_id,
+      redirect_uri,
+      scope,
+      state,
+      code_challenge_method: 'S256',
+      code_challenge: encode(new Uint8Array(hash)),
     })
-
-    token = (await r.json()) as Token
-    store.setItem(TOKEN_KEY, token)
-
-    return success(token)
-  } catch (e: unknown) {
-    return fail(logErr(e))
-  }
+  )
 }
 
-/**
- * Test to make sure that the user token works.
- * @returns ApiResult<Account>
- */
-export async function verifyCredentials(): Promise<ApiResult<Account>> {
-  try {
-    // Do not perform fetch requests, if our token is empty
-    // This part of code can be removed, it's here just for
-    // this small optimization.
-    // Note: The idea of moving such logic to `fetch` function is a bad idea,
-    // because it will be hard to debug in the future - if we perform fetch, it should be visible in the
-    // network logs. Any optimizations should be outside fetch functions
-    if (!getToken()) throw new Error('Token is empty')
-
-    let user = await fetchJson<Account>(
-      `${appConfig.server()}/api/v1/accounts/verify_credentials`,
-      { withCredentials: true },
-    )
-
-    return success(user)
-  } catch (e: unknown) {
-    return fail((e as Error).message)
-  }
+export async function exchange(query: URLSearchParams) {
+  const raw = sessionStorage.getItem(pending)
+  sessionStorage.removeItem(pending)
+  const tx = JSON.parse(raw || 'null')
+  const app = registration()
+  const code = query.get('code')
+  if (
+    session ||
+    !code ||
+    query.has('error') ||
+    !tx?.state ||
+    tx.state !== query.get('state') ||
+    !(tx.expires > Date.now()) ||
+    tx.redirect_uri !== redirect_uri ||
+    !app?.client_secret ||
+    app.key !== tx.origin + ' ' + redirect_uri ||
+    tx.client_id !== app.client_id ||
+    !tx.code_verifier ||
+    normalize(tx.origin) !== tx.origin ||
+    (query.has('iss') && new URL(query.get('iss')!).origin !== tx.origin)
+  )
+    throw Error()
+  const { origin, client_id, code_verifier } = tx
+  const { access_token, token_type } = await post(origin + '/oauth/token', {
+    grant_type: 'authorization_code',
+    code,
+    client_id,
+    client_secret: app.client_secret,
+    redirect_uri,
+    code_verifier,
+  })
+  if (
+    typeof access_token !== 'string' ||
+    !access_token.trim() ||
+    token_type?.toLowerCase() !== 'bearer' ||
+    !current()
+  )
+    throw Error()
+  save(origin, access_token)
 }

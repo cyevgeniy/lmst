@@ -1,18 +1,13 @@
-import { logErr } from '../utils/errors'
-import { refreshUserInfo } from '../core/user'
-import { getUserToken } from '../core/auth'
+import { exchange } from '../core/auth'
+import { reset } from '../core/config'
 
-export async function createOAuthPage(root: HTMLElement) {
-  root.innerHTML = ''
-
-  // get authorization code from url search string
-  // @ts-ignore
-  let searchParams = new URL(window.location).searchParams,
-    code = searchParams.get('code'),
-    res = await getUserToken(code ?? '')
-
-  if (!res.ok) logErr(res.error)
-  else await refreshUserInfo()
-
-  window.location.replace('/')
+export async function createOAuthPage() {
+  const query = new URLSearchParams(location.search)
+  history.replaceState(null, '', '/oauth')
+  try {
+    await exchange(query)
+  } catch {
+    alert('Sign-in failed or expired. Choose Login to retry.')
+  }
+  reset()
 }

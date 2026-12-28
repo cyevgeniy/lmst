@@ -1,4 +1,4 @@
-import { h, HTMLEventHandler, useCommonEl } from '../utils/dom'
+import { h, HTMLEventHandler } from '../utils/dom'
 import { lRouter } from '../router'
 
 export type NavLinkProps = {
@@ -20,23 +20,11 @@ export function LNavLink(props: NavLinkProps) {
   } = props
   let el = h('a', {
     className: 'navBar-link',
-    innerHTML: `${icon ?? ''}<span>${text}</span>`,
+    innerHTML: icon,
     attrs: { href: link },
     onClick,
     ...handlers,
   })
-
-  let { show, hide, setText } = useCommonEl(el)
-
-  return {
-    el,
-    setText,
-    set link(l: string) {
-      el.href = link = l
-    },
-    set visible(v: boolean) {
-      if (v) show()
-      else hide()
-    },
-  }
+  el.append(icon ? h('span', null, text) : text)
+  return { el }
 }

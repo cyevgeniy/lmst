@@ -10,11 +10,11 @@ export function LProfileLink(
     'a',
     {
       attrs: {
-        href: `/profile/${a.acct}/`,
+        href: `/profile/${encodeURIComponent(a.acct)}/`,
       },
       onClick: (e) => {
         e.preventDefault()
-        lRouter.navigateTo(`/profile/${a.acct}/`)
+        lRouter.navigateTo(`/profile/${encodeURIComponent(a.acct)}/`)
       },
     },
     childs,

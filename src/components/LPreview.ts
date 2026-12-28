@@ -6,7 +6,7 @@ export function LPreview(files: Signal<File[]>) {
   let el = div('compose-preview'),
     cleanImages = on(files, (newValue) => {
       // Free memory for previously displayed images
-      for (const t of el.children) {
+      for (let t of el.children) {
         if (t.tagName.toLowerCase() === 'img')
           // @ts-expect-error we added these images, they always have sources
           URL.revokeObjectURL(t.getAttribute('src'))
@@ -14,7 +14,7 @@ export function LPreview(files: Signal<File[]>) {
 
       el.innerHTML = ''
 
-      for (const file of newValue) {
+      for (let file of newValue) {
         let src = URL.createObjectURL(file),
           img = h('img', { attrs: { src } })
 

@@ -2,12 +2,12 @@
 import { webcrypto } from 'node:crypto'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 
-const origin = 'https://social.example'
-const token = { access_token: 'test-token', token_type: 'Bearer' }
-const key = 'lmst-session'
-const request = vi.fn()
-const replace = vi.fn()
-const json = (value: unknown, status = 200) => ({
+let origin = 'https://social.example'
+let token = { access_token: 'test-token', token_type: 'Bearer' }
+let key = 'lmst-session'
+let request = vi.fn()
+let replace = vi.fn()
+let json = (value: unknown, status = 200) => ({
   ok: status === 200,
   status,
   json: async () => value,
@@ -32,9 +32,9 @@ afterEach(() => {
   vi.resetAllMocks()
 })
 async function begin() {
-  const auth = await import('./auth')
-  const url = new URL(await auth.authorizationUrl(origin))
-  const query = new URLSearchParams({
+  let auth = await import('./auth')
+  let url = new URL(await auth.authorizationUrl(origin))
+  let query = new URLSearchParams({
     state: url.searchParams.get('state')!,
     code: 'sample',
   })
@@ -42,10 +42,10 @@ async function begin() {
 }
 
 it('normalizes HTTPS origins and rejects non-origin inputs', async () => {
-  const { normalize } = await import('./auth')
+  let { normalize } = await import('./auth')
   expect(normalize(' SOCIAL.example:443/ ')).toBe(origin)
   expect(normalize('https://social.example:8443')).toBe(origin + ':8443')
-  for (const input of [
+  for (let input of [
     '',
     'http://social.example',
     'user@host',
@@ -58,21 +58,21 @@ it('normalizes HTTPS origins and rejects non-origin inputs', async () => {
 })
 
 it('binds state and S256 to one authorization and posts the verifier privately', async () => {
-  const { url, query, exchange } = await begin()
+  let { url, query, exchange } = await begin()
   expect(url.searchParams.get('code_challenge_method')).toBe('S256')
   expect(url.searchParams.get('scope')).not.toContain('push')
   expect(url.searchParams.get('scope')).toBe(
     request.mock.calls[1][1].body.get('scopes'),
   )
   await exchange(query)
-  const [endpoint, options] = request.mock.calls[2]
+  let [endpoint, options] = request.mock.calls[2]
   expect(endpoint).toBe(origin + '/oauth/token')
   expect(options).toMatchObject({ redirect: 'error', method: 'POST' })
   expect(options.body.get('client_secret')).toBe('secret')
   expect(options.body.get('code')).toBe('sample')
-  const verifier = options.body.get('code_verifier')
+  let verifier = options.body.get('code_verifier')
   expect(verifier).toHaveLength(43)
-  const digest = await crypto.subtle.digest(
+  let digest = await crypto.subtle.digest(
     'SHA-256',
     new TextEncoder().encode(verifier),
   )
@@ -91,8 +91,8 @@ it('binds state and S256 to one authorization and posts the verifier privately',
 })
 
 it('separates registrations and creates new state on retry', async () => {
-  const { url, authorizationUrl } = await begin()
-  const retry = new URL(await authorizationUrl(origin))
+  let { url, authorizationUrl } = await begin()
+  let retry = new URL(await authorizationUrl(origin))
   expect(retry.searchParams.get('state')).not.toBe(
     url.searchParams.get('state'),
   )
@@ -105,7 +105,7 @@ it('separates registrations and creates new state on retry', async () => {
 })
 
 it('does not downgrade PKCE', async () => {
-  const { authorizationUrl } = await import('./auth')
+  let { authorizationUrl } = await import('./auth')
   request.mockResolvedValueOnce(json({}))
   await expect(authorizationUrl(origin)).rejects.toThrow()
   expect(request).toHaveBeenCalledTimes(1)
@@ -120,8 +120,8 @@ it.each([
   'denied',
   'missing',
 ])('rejects %s callbacks before sending a code', async (reason) => {
-  const { query, exchange } = await begin()
-  const tx = JSON.parse(sessionStorage.getItem('lmst-login')!)
+  let { query, exchange } = await begin()
+  let tx = JSON.parse(sessionStorage.getItem('lmst-login')!)
   if (reason === 'state') query.delete('state')
   if (reason === 'expired') tx.expires = 1
   if (reason === 'verifier') delete tx.code_verifier
@@ -141,7 +141,7 @@ it.each([
   json({ ...token, access_token: ' ' }),
   json({ ...token, token_type: 'other' }),
 ])('never saves failed or malformed exchanges', async (response) => {
-  const { query, exchange } = await begin()
+  let { query, exchange } = await begin()
   request.mockResolvedValueOnce(response)
   await expect(exchange(query)).rejects.toThrow()
   expect(localStorage.getItem(key)).toBeNull()
@@ -153,13 +153,13 @@ async function signedIn() {
 }
 
 it('restricts authorization to the session origin and rejects stale responses', async () => {
-  const fetchJson = await signedIn()
-  const options = { withCredentials: true }
+  let fetchJson = await signedIn()
+  let options = { withCredentials: true }
   await expect(fetchJson(origin + '.other.example/', options)).rejects.toThrow()
   expect(request).not.toHaveBeenCalled()
   await fetchJson('https://other.example/')
   expect(request.mock.calls[0][1].headers).toBeUndefined()
-  const pending = fetchJson(origin, options)
+  let pending = fetchJson(origin, options)
   expect(request.mock.calls[1][1]).toMatchObject({
     headers: { Authorization: 'Bearer example' },
     redirect: 'error',
@@ -171,7 +171,7 @@ it('restricts authorization to the session origin and rejects stale responses', 
 })
 
 it('keeps sessions on temporary errors and clears them on authenticated 401', async () => {
-  const fetchJson = await signedIn()
+  let fetchJson = await signedIn()
   vi.stubGlobal('location', { replace })
   request
     .mockResolvedValueOnce(json({}, 503))
@@ -184,20 +184,20 @@ it('keeps sessions on temporary errors and clears them on authenticated 401', as
 })
 
 it('rejects a pending transaction after a registration change', async () => {
-  const { exchange, query } = await begin()
+  let { exchange, query } = await begin()
   sessionStorage.removeItem('lmst-app')
   await expect(exchange(query)).rejects.toThrow()
   expect(request).toHaveBeenCalledTimes(2)
 })
 
 it('removes callback parameters before exchange and offers retry on denial', async () => {
-  const { query } = await begin()
+  let { query } = await begin()
   query.set('error', 'access_denied')
   history.replaceState(null, '', '/oauth?' + query)
-  const alert = vi.fn()
+  let alert = vi.fn()
   vi.stubGlobal('alert', alert)
-  const { createOAuthPage } = await import('../pages/oauth')
-  const reset = vi
+  let { createOAuthPage } = await import('../pages/oauth')
+  let reset = vi
     .spyOn(await import('./config'), 'reset')
     .mockImplementation(() => {})
   await createOAuthPage()
@@ -210,10 +210,10 @@ it('removes callback parameters before exchange and offers retry on denial', asy
 
 it('makes threads fetched from a different server read-only', async () => {
   await signedIn()
-  const { refreshUserInfo } = await import('./user')
+  let { refreshUserInfo } = await import('./user')
   request.mockResolvedValueOnce(json({ id: '1', acct: 'me' }))
   await refreshUserInfo()
-  const status = {
+  let status = {
     id: '123',
     created_at: '2026-01-01T10:00',
     account: { acct: 'friend' },
@@ -223,14 +223,14 @@ it('makes threads fetched from a different server read-only', async () => {
   request
     .mockResolvedValueOnce(json(status))
     .mockResolvedValueOnce(json({ descendants: [status] }))
-  const { createStatusPage } = await import('../pages/status')
-  const { el, onUnmount } = createStatusPage(document.createElement('div'), {
+  let { createStatusPage } = await import('../pages/status')
+  let { el, onUnmount } = createStatusPage(document.createElement('div'), {
     server: 'remote.example',
     id: '123',
   })
   await vi.waitFor(() => expect(el.querySelectorAll('.status')).toHaveLength(2))
   expect(el.querySelector('button,textarea')).toBeNull()
-  for (const [, options] of request.mock.calls.slice(1))
+  for (let [, options] of request.mock.calls.slice(1))
     expect(options?.headers).toBeUndefined()
   onUnmount()
 })
@@ -238,7 +238,7 @@ it('makes threads fetched from a different server read-only', async () => {
 it('discards legacy credentials and resets the document when another tab signs out', async () => {
   await signedIn()
   vi.stubGlobal('location', { replace })
-  const { watchSession } = await import('./config')
+  let { watchSession } = await import('./config')
   localStorage.setItem('lmst-token', 'legacy')
   sessionStorage.setItem('lmst-login', 'pending')
   watchSession()

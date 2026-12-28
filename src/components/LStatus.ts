@@ -46,7 +46,7 @@ export function LStatus(opts: StatusProps) {
     })
 
   function onShowSensitiveClick() {
-    const attachments = getAttachmentsEl()
+    let attachments = getAttachmentsEl()
     _status.content &&
       el.insertBefore(content(_status.content, _status.mentions), sensitiveEl!)
     attachments && el.insertBefore(attachments, sensitiveEl!)
@@ -84,7 +84,7 @@ export function LStatus(opts: StatusProps) {
 
     result &&
       _status.media_attachments.forEach((attachment) => {
-        const node = attachmentNode(attachment)
+        let node = attachmentNode(attachment)
         node && result.appendChild(node)
       })
 

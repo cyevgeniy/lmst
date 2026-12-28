@@ -46,7 +46,7 @@ async function uploadFile(file: File): Promise<MediaAttachment | undefined> {
 async function uploadFiles(files: File[]): Promise<string[]> {
   let proms: Promise<MediaAttachment | undefined>[] = []
 
-  for (const f of files) proms.push(uploadFile(f))
+  for (let f of files) proms.push(uploadFile(f))
 
   // @ts-expect-error don't add type guard to the filter for size limit reasons
   return (await Promise.allSettled(proms))
@@ -64,7 +64,7 @@ export async function postStatus(params: {
 
   let payload = new FormData()
   payload.append('status', params.statusText)
-  for (const id of mediaIds) payload.append('media_ids[]', id)
+  for (let id of mediaIds) payload.append('media_ids[]', id)
 
   params.in_reply_to_id &&
     payload.append('in_reply_to_id', params.in_reply_to_id)
@@ -126,7 +126,7 @@ export async function getStatus(
   opts?: { server?: string },
 ): Promise<ApiResult<Status>> {
   try {
-    const resp = await fetchJson<Status>(
+    let resp = await fetchJson<Status>(
       `${opts?.server ?? server}/api/v1/statuses/${id}`,
     )
 

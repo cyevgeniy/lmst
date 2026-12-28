@@ -5,14 +5,14 @@ export interface RouteParams {
   [k: string]: string
 }
 type RouteCallback = (params: RouteParams) => { onUnmount?: () => void } | void
-const routes = new Map<string, RouteCallback>()
+let routes = new Map<string, RouteCallback>()
 let page: ReturnType<RouteCallback>
 
 function render() {
   page?.onUnmount?.()
-  const path = location.pathname
-  for (const [route, cb] of routes) {
-    const match = getPathParameters(route, path)
+  let path = location.pathname
+  for (let [route, cb] of routes) {
+    let match = getPathParameters(route, path)
     if (match.matched) {
       page = cb({ ...match.params, _path: path })
       break

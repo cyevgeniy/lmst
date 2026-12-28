@@ -5,7 +5,7 @@ import { LNavLink } from './LNavLink'
 import { globalNavigation } from '../core/globalNavigation'
 
 export function LNav() {
-  const u = user()
+  let u = user()
   function link(text: string, link: string, icon?: string) {
     return LNavLink({
       text,

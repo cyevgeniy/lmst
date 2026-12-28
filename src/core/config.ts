@@ -1,14 +1,14 @@
 // One immutable session per document. A change discards the whole UI, including
 // cached pages, file inputs and subscriptions, before another account is used.
-const key = 'lmst-session'
-const snapshot = localStorage.getItem(key)
+let key = 'lmst-session'
+let snapshot = localStorage.getItem(key)
 interface Session {
   origin: string
   token: string
 }
 function read(): Session | undefined {
   try {
-    const value = JSON.parse(snapshot || 'null')
+    let value = JSON.parse(snapshot || 'null')
     if (
       typeof value?.token === 'string' &&
       value.token.trim() &&
@@ -44,7 +44,7 @@ export function save(origin: string, token: string) {
 }
 
 export function watchSession() {
-  for (const name of ['token', 'appInfo', 'server', 'user'])
+  for (let name of ['token', 'appInfo', 'server', 'user'])
     localStorage.removeItem('lmst-' + name)
   function check() {
     if (!current()) reset()

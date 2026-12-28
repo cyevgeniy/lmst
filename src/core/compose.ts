@@ -35,4 +35,4 @@ export function useCompose() {
   }
 }
 
-export const { text, postAvailable, cleanup, files } = useCompose()
+export let { text, postAvailable, cleanup, files } = useCompose()

@@ -1,18 +1,17 @@
 import { fetchJson } from '../utils/fetch'
 import { current, save, session } from './config'
 
-const redirect_uri =
+let redirect_uri =
   (import.meta.env.VITE_BASE_URL || location.origin).replace(/\/$/, '') +
   '/oauth'
-const scope =
-  'read write:statuses write:media write:follows write:notifications'
-const pending = 'lmst-login'
+let scope = 'read write:statuses write:media write:follows write:notifications'
+let pending = 'lmst-login'
 function registration() {
   return JSON.parse(sessionStorage.getItem('lmst-app') || 'null')
 }
 
 export function normalize(input: string) {
-  const host = input
+  let host = input
     .trim()
     .replace(/^https:\/\//i, '')
     .replace(/\/$/, '')
@@ -42,7 +41,7 @@ function post(url: string, params: Record<string, string>) {
 export async function authorizationUrl(input: string) {
   if (new URL(redirect_uri).origin !== location.origin) throw Error()
   let origin = normalize(input)
-  const metadata = await fetchJson(
+  let metadata = await fetchJson(
     origin + '/.well-known/oauth-authorization-server',
     { redirect: 'error' },
   )
@@ -52,7 +51,7 @@ export async function authorizationUrl(input: string) {
   )
     throw Error()
   // Cache only the latest registration, keyed by server and redirect URI.
-  const key = origin + ' ' + redirect_uri
+  let key = origin + ' ' + redirect_uri
   let cached = registration()
   let { client_id, client_secret } =
     cached?.key === key
@@ -67,9 +66,9 @@ export async function authorizationUrl(input: string) {
     'lmst-app',
     JSON.stringify({ key, client_id, client_secret }),
   )
-  const state = random(),
+  let state = random(),
     code_verifier = random()
-  const hash = await crypto.subtle.digest(
+  let hash = await crypto.subtle.digest(
     'SHA-256',
     new TextEncoder().encode(code_verifier),
   )
@@ -102,9 +101,9 @@ export async function authorizationUrl(input: string) {
 export async function exchange(query: URLSearchParams) {
   let raw = sessionStorage.getItem(pending)
   sessionStorage.removeItem(pending)
-  const tx = JSON.parse(raw || 'null')
+  let tx = JSON.parse(raw || 'null')
   let app = registration()
-  const code = query.get('code')
+  let code = query.get('code')
   if (
     session ||
     !code ||
@@ -122,7 +121,7 @@ export async function exchange(query: URLSearchParams) {
   )
     throw Error()
   let { origin, client_id, code_verifier } = tx
-  const { access_token, token_type } = await post(origin + '/oauth/token', {
+  let { access_token, token_type } = await post(origin + '/oauth/token', {
     grant_type: 'authorization_code',
     code,
     client_id,

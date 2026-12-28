@@ -14,18 +14,18 @@ export function content(
 ) {
   let source = h('template')
   source.innerHTML = html
-  const root = div(className)
+  let root = div(className)
   function copy(parent: Node, target: HTMLElement) {
-    for (const node of parent.childNodes) {
+    for (let node of parent.childNodes) {
       if (node.nodeType === Node.TEXT_NODE) {
         target.append(node.textContent || '')
         continue
       }
       if (!(node instanceof HTMLElement)) continue
-      const tag = node.localName
+      let tag = node.localName
       if (tag === 'a') {
-        const url = webUrl(node.getAttribute('href') || '')
-        const text = node.textContent || ''
+        let url = webUrl(node.getAttribute('href') || '')
+        let text = node.textContent || ''
         let acct = mentions.find((m) => m.url === url)?.acct
         if (acct)
           target.append(
@@ -49,7 +49,7 @@ export function content(
         else if (url) target.append(a('', url, text))
         else target.append(text)
       } else if (['p', 'br', 'strong', 'em', 'b', 'i', 'span'].includes(tag)) {
-        const child = document.createElement(tag)
+        let child = document.createElement(tag)
         target.append(child)
         copy(node, child)
       } else if (!['style', 'script'].includes(tag)) copy(node, target)

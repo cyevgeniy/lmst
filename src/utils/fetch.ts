@@ -14,7 +14,7 @@ export async function fetchJson<T = any>(
   let res = await fetch(url, init)
   if (withCredentials && res.status === 401) logout()
   if (!res.ok) throw Error('HTTP ' + res.status)
-  const data = await res.json()
+  let data = await res.json()
   if (!current()) throw Error()
   return data
 }

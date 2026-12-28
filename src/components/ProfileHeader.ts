@@ -34,7 +34,7 @@ export function LProfileHeader(account?: Account) {
   )
 
   childs(actionsEl, [follow, originalSite])
-  const { show, hide } = useCommonEl(follow.el)
+  let { show, hide } = useCommonEl(follow.el)
   hide()
 
   on(relation, (newVal) => {
@@ -51,7 +51,7 @@ export function LProfileHeader(account?: Account) {
     if (newVal) follow.text = 'loading...'
   })
 
-  const el = div('ph', [
+  let el = div('ph', [
     div('phUserInfo', [avatar.el, displayNameEl]),
     noteEl,
     fieldsEl,

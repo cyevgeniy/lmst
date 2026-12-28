@@ -52,7 +52,7 @@ export function createStatusPage(
       cleanText()
     },
     onInput = (e: Event) => {
-      const area = e.target as HTMLTextAreaElement
+      let area = e.target as HTMLTextAreaElement
       text(area.value)
     }
 
@@ -75,7 +75,7 @@ export function createStatusPage(
         if (!text() || !status) return
 
         postAvailable(false)
-        const res = await postStatus({
+        let res = await postStatus({
           statusText: `@${status.account.acct} ${replyTextArea.value}`,
           files: files(),
           in_reply_to_id: statusId,
@@ -107,7 +107,7 @@ export function createStatusPage(
   }
 
   async function loadStatus() {
-    const resp = await getStatus(statusId, {
+    let resp = await getStatus(statusId, {
       server: server,
     })
     status = resp.ok ? resp.value : undefined
@@ -118,7 +118,7 @@ export function createStatusPage(
   async function loadDescendants() {
     statusesList.clearStatuses()
 
-    const res = await getStatusContext(statusId, {
+    let res = await getStatusContext(statusId, {
       server: server,
     })
     if (res.ok) statusesList.addStatuses(res.value.descendants)
@@ -126,7 +126,7 @@ export function createStatusPage(
 
   function renderStatus() {
     if (status) {
-      const st = LStatus({
+      let st = LStatus({
         status: status,
         singleView: true,
       })

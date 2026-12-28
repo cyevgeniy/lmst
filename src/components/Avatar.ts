@@ -6,8 +6,8 @@ export type AvatarProps = {
 } & HTMLEventHandler
 
 export function LAvatar(props: AvatarProps) {
-  const { img, size = 'md', ...handlers } = props
-  const el = h('img', {
+  let { img, size = 'md', ...handlers } = props
+  let el = h('img', {
     className: ['avatar', size],
     attrs: { src: img },
     ...handlers,

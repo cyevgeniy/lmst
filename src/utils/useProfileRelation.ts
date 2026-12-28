@@ -5,8 +5,8 @@ import { Relationship, type Account } from '../types/shared'
 import { createSignal } from '../utils/signal'
 
 export function useProfileRelation() {
-  const relation = createSignal<Relationship | undefined>(undefined)
-  const loading = createSignal(false)
+  let relation = createSignal<Relationship | undefined>(undefined)
+  let loading = createSignal(false)
 
   /**
    * Depending on current relationship, this function
@@ -33,7 +33,7 @@ export function useProfileRelation() {
   }
 
   async function updateRelation(id: Account['id']) {
-    const rel = await getRelation(id)
+    let rel = await getRelation(id)
 
     relation(rel.ok ? rel.value : undefined)
   }

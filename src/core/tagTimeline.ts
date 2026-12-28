@@ -11,7 +11,7 @@ export function tagTimeline() {
 
   async function loadStatuses(tagText: string) {
     loading(true)
-    const resp = await getTagTimeline(tagText, {
+    let resp = await getTagTimeline(tagText, {
       server: server,
       params: { max_id: maxId },
     })

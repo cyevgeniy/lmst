@@ -2,7 +2,7 @@ import { server } from '../core/config'
 import { a, div, h, span } from '../utils/dom'
 
 export function LInfo() {
-  const repo = import.meta.env.VITE_REPOSITORY_URL
+  let repo = import.meta.env.VITE_REPOSITORY_URL
 
   let serverInfo = a('', server, server),
     el = div('infoblock', [

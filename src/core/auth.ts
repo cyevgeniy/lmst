@@ -41,7 +41,7 @@ function post(url: string, params: Record<string, string>) {
 
 export async function authorizationUrl(input: string) {
   if (new URL(redirect_uri).origin !== location.origin) throw Error()
-  const origin = normalize(input)
+  let origin = normalize(input)
   const metadata = await fetchJson(
     origin + '/.well-known/oauth-authorization-server',
     { redirect: 'error' },
@@ -53,8 +53,8 @@ export async function authorizationUrl(input: string) {
     throw Error()
   // Cache only the latest registration, keyed by server and redirect URI.
   const key = origin + ' ' + redirect_uri
-  const cached = registration()
-  const { client_id, client_secret } =
+  let cached = registration()
+  let { client_id, client_secret } =
     cached?.key === key
       ? cached
       : await post(origin + '/api/v1/apps', {
@@ -100,10 +100,10 @@ export async function authorizationUrl(input: string) {
 }
 
 export async function exchange(query: URLSearchParams) {
-  const raw = sessionStorage.getItem(pending)
+  let raw = sessionStorage.getItem(pending)
   sessionStorage.removeItem(pending)
   const tx = JSON.parse(raw || 'null')
-  const app = registration()
+  let app = registration()
   const code = query.get('code')
   if (
     session ||
@@ -121,7 +121,7 @@ export async function exchange(query: URLSearchParams) {
     (query.has('iss') && new URL(query.get('iss')!).origin !== tx.origin)
   )
     throw Error()
-  const { origin, client_id, code_verifier } = tx
+  let { origin, client_id, code_verifier } = tx
   const { access_token, token_type } = await post(origin + '/oauth/token', {
     grant_type: 'authorization_code',
     code,

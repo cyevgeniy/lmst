@@ -40,7 +40,7 @@ export function LStatusesList(props: StatusesListProps) {
     let fragment = document.createDocumentFragment()
     for (let status of statuses) {
       // Status IDs are local to the API server that returned them.
-      const permissions =
+      let permissions =
         props.server && props.server !== server ? {} : getPermissions(status)
 
       let statusComp = LStatus({

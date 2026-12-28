@@ -13,7 +13,7 @@ export function isLoaded() {
 export async function refreshUserInfo() {
   if (session) {
     try {
-      const profile = await fetchJson<Account>(
+      let profile = await fetchJson<Account>(
         server + '/api/v1/accounts/verify_credentials',
         { withCredentials: true },
       )

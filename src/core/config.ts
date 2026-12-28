@@ -20,8 +20,8 @@ function read(): Session | undefined {
     /* Treat corrupt storage as signed out. */
   }
 }
-export const session = read()
-export const server = session?.origin ?? 'https://mstdn.social'
+export let session = read()
+export let server = session?.origin ?? 'https://mstdn.social'
 
 export function current() {
   return snapshot === localStorage.getItem(key)

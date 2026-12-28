@@ -12,7 +12,7 @@ export function content(
   mentions: Status['mentions'] = [],
   className = 'content',
 ) {
-  const source = h('template')
+  let source = h('template')
   source.innerHTML = html
   const root = div(className)
   function copy(parent: Node, target: HTMLElement) {
@@ -26,7 +26,7 @@ export function content(
       if (tag === 'a') {
         const url = webUrl(node.getAttribute('href') || '')
         const text = node.textContent || ''
-        const acct = mentions.find((m) => m.url === url)?.acct
+        let acct = mentions.find((m) => m.url === url)?.acct
         if (acct)
           target.append(
             h(
@@ -59,4 +59,4 @@ export function content(
   return root
 }
 
-export const noop = () => {}
+export let noop = () => {}

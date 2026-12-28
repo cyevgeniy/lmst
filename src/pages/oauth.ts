@@ -2,7 +2,7 @@ import { exchange } from '../core/auth'
 import { reset } from '../core/config'
 
 export async function createOAuthPage() {
-  const query = new URLSearchParams(location.search)
+  let query = new URLSearchParams(location.search)
   history.replaceState(null, '', '/oauth')
   try {
     await exchange(query)

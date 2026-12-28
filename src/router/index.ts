@@ -20,7 +20,7 @@ function render() {
   }
 }
 
-export const lRouter = {
+export let lRouter = {
   on(path: string, cb: RouteCallback) {
     routes.set(path, cb)
   },

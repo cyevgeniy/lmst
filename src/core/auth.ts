@@ -6,8 +6,39 @@ let redirect_uri =
   '/oauth'
 let scope = 'read write:statuses write:media write:follows write:notifications'
 let pending = 'lmst-login'
-function registration() {
-  return JSON.parse(sessionStorage.getItem('lmst-app') || 'null')
+
+function registrationKey(origin: string) {
+  return 'lmst-app:' + origin + ' ' + redirect_uri
+}
+
+function registration(origin: string) {
+  try {
+    let app = JSON.parse(
+      localStorage.getItem(registrationKey(origin)) || 'null',
+    )
+    if (app?.scope === scope && app.client_id && app.client_secret) return app
+  } catch {
+    // A corrupt registration can be replaced at the next login.
+  }
+}
+
+async function registerApp(origin: string) {
+  let cached = registration(origin)
+  if (cached) return cached
+
+  let { client_id, client_secret } = await post(origin + '/api/v1/apps', {
+    client_name: 'lmst',
+    redirect_uris: redirect_uri,
+    scopes: scope,
+  })
+  if (!client_id || !client_secret) throw Error()
+
+  // Another tab may have registered while the request was in flight.
+  cached = registration(origin)
+  if (cached) return cached
+  let app = { client_id, client_secret, scope }
+  localStorage.setItem(registrationKey(origin), JSON.stringify(app))
+  return app
 }
 
 export function normalize(input: string) {
@@ -50,22 +81,7 @@ export async function authorizationUrl(input: string) {
     !metadata.code_challenge_methods_supported.includes('S256')
   )
     throw Error()
-  // Cache only the latest registration, keyed by server and redirect URI.
-  let key = origin + ' ' + redirect_uri
-  let cached = registration()
-  let { client_id, client_secret } =
-    cached?.key === key
-      ? cached
-      : await post(origin + '/api/v1/apps', {
-          client_name: 'lmst',
-          redirect_uris: redirect_uri,
-          scopes: scope,
-        })
-  if (!client_id || !client_secret) throw Error()
-  sessionStorage.setItem(
-    'lmst-app',
-    JSON.stringify({ key, client_id, client_secret }),
-  )
+  let { client_id } = await registerApp(origin)
   let state = random(),
     code_verifier = random()
   let hash = await crypto.subtle.digest(
@@ -102,7 +118,6 @@ export async function exchange(query: URLSearchParams) {
   let raw = sessionStorage.getItem(pending)
   sessionStorage.removeItem(pending)
   let tx = JSON.parse(raw || 'null')
-  let app = registration()
   let code = query.get('code')
   if (
     session ||
@@ -112,15 +127,14 @@ export async function exchange(query: URLSearchParams) {
     tx.state !== query.get('state') ||
     !(tx.expires > Date.now()) ||
     tx.redirect_uri !== redirect_uri ||
-    !app?.client_secret ||
-    app.key !== tx.origin + ' ' + redirect_uri ||
-    tx.client_id !== app.client_id ||
     !tx.code_verifier ||
     normalize(tx.origin) !== tx.origin ||
     (query.has('iss') && new URL(query.get('iss')!).origin !== tx.origin)
   )
     throw Error()
   let { origin, client_id, code_verifier } = tx
+  let app = registration(origin)
+  if (!app || app.client_id !== client_id) throw Error()
   let { access_token, token_type } = await post(origin + '/oauth/token', {
     grant_type: 'authorization_code',
     code,

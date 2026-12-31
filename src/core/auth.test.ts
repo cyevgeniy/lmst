@@ -5,6 +5,7 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 let origin = 'https://social.example'
 let token = { access_token: 'test-token', token_type: 'Bearer' }
 let key = 'lmst-session'
+let appKey = 'lmst-app:' + origin + ' ' + location.origin + '/oauth'
 let request = vi.fn()
 let replace = vi.fn()
 let json = (value: unknown, status = 200) => ({
@@ -97,11 +98,70 @@ it('separates registrations and creates new state on retry', async () => {
     url.searchParams.get('state'),
   )
   await authorizationUrl('other.example')
+  await authorizationUrl('SOCIAL.example:443/')
   expect(
     request.mock.calls
       .filter(([url]) => url.endsWith('/apps'))
       .map(([url]) => url),
   ).toEqual([origin + '/api/v1/apps', 'https://other.example/api/v1/apps'])
+})
+
+it('reuses the registration after logout and a new browser session', async () => {
+  let { exchange, query } = await begin()
+  await exchange(query)
+  let app = localStorage.getItem(appKey)
+  expect(JSON.parse(app!)).toMatchObject({
+    client_id: 'client',
+    client_secret: 'secret',
+  })
+  expect(sessionStorage.getItem('lmst-app')).toBeNull()
+  expect(localStorage.getItem('lmst-login')).toBeNull()
+  vi.resetModules()
+  let { logout } = await import('./config')
+  vi.stubGlobal('location', { origin: location.origin, replace })
+  logout()
+  expect(localStorage.getItem(key)).toBeNull()
+  expect(localStorage.getItem(appKey)).toBe(app)
+  sessionStorage.clear()
+  vi.resetModules()
+  await begin()
+  expect(
+    request.mock.calls.filter(([url]) => url.endsWith('/apps')),
+  ).toHaveLength(1)
+})
+
+it('keeps separate registrations for distinct redirect URIs', async () => {
+  await begin()
+  vi.stubEnv('VITE_BASE_URL', location.origin + '/second')
+  vi.resetModules()
+  await begin()
+  expect(localStorage.getItem(appKey)).toBeTruthy()
+  expect(
+    localStorage.getItem(appKey.replace('/oauth', '/second/oauth')),
+  ).toBeTruthy()
+  expect(
+    request.mock.calls.filter(([url]) => url.endsWith('/apps')),
+  ).toHaveLength(2)
+})
+
+it('keeps the registration saved by another tab during a request', async () => {
+  request
+    .mockResolvedValueOnce(json({ code_challenge_methods_supported: ['S256'] }))
+    .mockImplementationOnce(async (_url, options) => {
+      localStorage.setItem(
+        appKey,
+        JSON.stringify({
+          client_id: 'other',
+          client_secret: 'shared',
+          scope: options.body.get('scopes'),
+        }),
+      )
+      return json({ client_id: 'late', client_secret: 'unused' })
+    })
+  let { url, exchange, query } = await begin()
+  expect(url.searchParams.get('client_id')).toBe('other')
+  await exchange(query)
+  expect(request.mock.calls[2][1].body.get('client_secret')).toBe('shared')
 })
 
 it('does not downgrade PKCE', async () => {
@@ -185,7 +245,7 @@ it('keeps sessions on temporary errors and clears them on authenticated 401', as
 
 it('rejects a pending transaction after a registration change', async () => {
   let { exchange, query } = await begin()
-  sessionStorage.removeItem('lmst-app')
+  localStorage.removeItem(appKey)
   await expect(exchange(query)).rejects.toThrow()
   expect(request).toHaveBeenCalledTimes(2)
 })

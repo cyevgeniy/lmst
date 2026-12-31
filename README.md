@@ -62,7 +62,10 @@ discovery (Mastodon 4.3 or later). Lmst won't fall back to an older login flow.
 Users upgrading from unscoped credentials need to sign in again once. Lmst
 stores one server-bound session in local storage. Signing out or changing
 accounts resets open tabs, including unsent drafts and selected files.
-Logout clears the local session only. To revoke access, use your server's
+Logout clears the local session. Lmst keeps the OAuth app registration in
+local storage for each server and redirect URI so the next sign-in can reuse it.
+The pending login and PKCE verifier stay in the current tab's session storage.
+To revoke access, use your server's
 authorized applications settings.
 
 Posts and bios retain basic formatting and web links. Lmst drops custom

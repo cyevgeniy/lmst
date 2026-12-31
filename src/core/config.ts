@@ -29,7 +29,6 @@ export function current() {
 
 export function reset() {
   sessionStorage.removeItem('lmst-login')
-  sessionStorage.removeItem('lmst-app')
   document.body.replaceChildren()
   location.replace('/')
 }

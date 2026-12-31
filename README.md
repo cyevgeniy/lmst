@@ -55,9 +55,15 @@ MIT. See `LICENSE`.
 ## Sign-in and server support
 
 Serve Lmst at the site root over HTTPS (localhost works for development).
-Set `VITE_BASE_URL` to that exact origin and route `/oauth` back to the app.
+Set `VITE_BASE_URL` to that exact origin. Rewrite `/oauth/*` to the app's
+`index.html` without changing the address. Each server gets its own callback,
+such as `/oauth/mastodon.social`. Existing sessions keep working. The next
+login registers the new callback automatically.
 Login requires a Mastodon server that advertises S256 PKCE through OAuth
-discovery (Mastodon 4.3 or later). Lmst won't fall back to an older login flow.
+discovery (Mastodon 4.3 or later). The issuer must match the HTTPS server
+origin, with an optional trailing slash. If the server advertises issuer
+identification, the callback must include `iss`. Whenever supplied, it must
+match the advertised issuer exactly.
 
 Users upgrading from unscoped credentials need to sign in again once. Lmst
 stores one server-bound session in local storage. Signing out or changing

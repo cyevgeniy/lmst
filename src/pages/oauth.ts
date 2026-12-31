@@ -3,7 +3,7 @@ import { reset } from '../core/config'
 
 export async function createOAuthPage() {
   let query = new URLSearchParams(location.search)
-  history.replaceState(null, '', '/oauth')
+  history.replaceState(null, '', location.pathname)
   try {
     await exchange(query)
   } catch {

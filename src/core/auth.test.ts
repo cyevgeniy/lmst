@@ -5,7 +5,12 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 let origin = 'https://social.example'
 let token = { access_token: 'test-token', token_type: 'Bearer' }
 let key = 'lmst-session'
-let appKey = 'lmst-app:' + origin + ' ' + location.origin + '/oauth'
+let callback = location.origin + '/oauth/social.example'
+let appKey = 'lmst-app:' + origin + ' ' + callback
+let metadata = {
+  issuer: origin + '/',
+  code_challenge_methods_supported: ['S256'],
+}
 let request = vi.fn()
 let replace = vi.fn()
 let json = (value: unknown, status = 200) => ({
@@ -24,17 +29,19 @@ beforeEach(() => {
     if (url.endsWith('/apps'))
       return json({ client_id: 'client', client_secret: 'secret' })
     if (url.endsWith('/token')) return json(token)
-    return json({ code_challenge_methods_supported: ['S256'] })
+    return json({ ...metadata, issuer: new URL(url).origin + '/' })
   })
 })
 afterEach(() => {
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
+  history.replaceState(null, '', '/')
   vi.resetAllMocks()
 })
 async function begin() {
   let auth = await import('./auth')
   let url = new URL(await auth.authorizationUrl(origin))
+  history.replaceState(null, '', url.searchParams.get('redirect_uri')!)
   let query = new URLSearchParams({
     state: url.searchParams.get('state')!,
     code: 'sample',
@@ -60,6 +67,8 @@ it('normalizes HTTPS origins and rejects non-origin inputs', async () => {
 
 it('binds state and S256 to one authorization and posts the verifier privately', async () => {
   let { url, query, exchange } = await begin()
+  expect(request.mock.calls[1][1].body.get('redirect_uris')).toBe(callback)
+  expect(url.searchParams.get('redirect_uri')).toBe(callback)
   expect(url.searchParams.get('code_challenge_method')).toBe('S256')
   expect(url.searchParams.get('scope')).not.toContain('push')
   expect(url.searchParams.get('scope')).toBe(
@@ -71,6 +80,7 @@ it('binds state and S256 to one authorization and posts the verifier privately',
   expect(options).toMatchObject({ redirect: 'error', method: 'POST' })
   expect(options.body.get('client_secret')).toBe('secret')
   expect(options.body.get('code')).toBe('sample')
+  expect(options.body.get('redirect_uri')).toBe(callback)
   let verifier = options.body.get('code_verifier')
   expect(verifier).toHaveLength(43)
   let digest = await crypto.subtle.digest(
@@ -97,7 +107,10 @@ it('separates registrations and creates new state on retry', async () => {
   expect(retry.searchParams.get('state')).not.toBe(
     url.searchParams.get('state'),
   )
-  await authorizationUrl('other.example')
+  let other = new URL(await authorizationUrl('other.example'))
+  expect(other.searchParams.get('redirect_uri')).toBe(
+    location.origin + '/oauth/other.example',
+  )
   await authorizationUrl('SOCIAL.example:443/')
   expect(
     request.mock.calls
@@ -146,7 +159,7 @@ it('keeps separate registrations for distinct redirect URIs', async () => {
 
 it('keeps the registration saved by another tab during a request', async () => {
   request
-    .mockResolvedValueOnce(json({ code_challenge_methods_supported: ['S256'] }))
+    .mockResolvedValueOnce(json(metadata))
     .mockImplementationOnce(async (_url, options) => {
       localStorage.setItem(
         appKey,
@@ -166,9 +179,75 @@ it('keeps the registration saved by another tab during a request', async () => {
 
 it('does not downgrade PKCE', async () => {
   let { authorizationUrl } = await import('./auth')
-  request.mockResolvedValueOnce(json({}))
+  request.mockResolvedValueOnce(json({ issuer: origin }))
   await expect(authorizationUrl(origin)).rejects.toThrow()
   expect(request).toHaveBeenCalledTimes(1)
+})
+
+it.each([
+  undefined,
+  'http://social.example',
+  'https://other.example',
+  origin + '/other',
+])('rejects discovery issuer %s before registration', async (issuer) => {
+  request.mockResolvedValueOnce(json({ ...metadata, issuer }))
+  await expect(begin()).rejects.toThrow()
+  expect(request).toHaveBeenCalledTimes(1)
+})
+
+it.each([origin, origin + '/'])(
+  'accepts the exact advertised issuer %s',
+  async (issuer) => {
+    request.mockResolvedValueOnce(
+      json({
+        ...metadata,
+        issuer,
+        authorization_response_iss_parameter_supported: true,
+      }),
+    )
+    let { exchange, query } = await begin()
+    query.set('iss', issuer)
+    await exchange(query)
+    expect(localStorage.getItem(key)).toBeTruthy()
+  },
+)
+
+it.each(['missing', 'different spelling', 'duplicate', 'empty'])(
+  'rejects %s issuer before token exchange',
+  async (reason) => {
+    request.mockResolvedValueOnce(
+      json({
+        ...metadata,
+        authorization_response_iss_parameter_supported: true,
+      }),
+    )
+    let { exchange, query } = await begin()
+    if (reason === 'different spelling') query.set('iss', origin)
+    if (reason === 'empty') query.set('iss', '')
+    if (reason === 'duplicate') {
+      query.append('iss', metadata.issuer)
+      query.append('iss', metadata.issuer)
+    }
+    await expect(exchange(query)).rejects.toThrow()
+    expect(request).toHaveBeenCalledTimes(2)
+  },
+)
+
+it.each(['/oauth', '/oauth/other.example', '/oauth/social.example/'])(
+  'rejects the wrong callback path %s even with matching state and issuer',
+  async (path) => {
+    let { exchange, query } = await begin()
+    query.set('iss', metadata.issuer)
+    history.replaceState(null, '', path)
+    await expect(exchange(query)).rejects.toThrow()
+    expect(request).toHaveBeenCalledTimes(2)
+  },
+)
+
+it('distinguishes servers on different ports', async () => {
+  let { authorizationUrl } = await import('./auth')
+  let url = new URL(await authorizationUrl('social.example:8443'))
+  expect(url.searchParams.get('redirect_uri')).toBe(callback + '%3A8443')
 })
 
 it.each([
@@ -253,7 +332,7 @@ it('rejects a pending transaction after a registration change', async () => {
 it('removes callback parameters before exchange and offers retry on denial', async () => {
   let { query } = await begin()
   query.set('error', 'access_denied')
-  history.replaceState(null, '', '/oauth?' + query)
+  history.replaceState(null, '', callback + '?' + query)
   let alert = vi.fn()
   vi.stubGlobal('alert', alert)
   let { createOAuthPage } = await import('../pages/oauth')
@@ -262,6 +341,7 @@ it('removes callback parameters before exchange and offers retry on denial', asy
     .mockImplementation(() => {})
   await createOAuthPage()
   expect(location.search).toBe('')
+  expect(location.pathname).toBe('/oauth/social.example')
   expect(alert).toHaveBeenCalled()
   expect(reset).toHaveBeenCalled()
   reset.mockRestore()

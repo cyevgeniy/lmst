@@ -14,7 +14,7 @@ import { refreshUserInfo } from './core/user'
 import { watchSession } from './core/config'
 
 watchSession()
-if (location.pathname === '/oauth') createOAuthPage()
+if (/^\/oauth(\/|$)/.test(location.pathname)) createOAuthPage()
 else refreshUserInfo().then(start)
 
 function start() {

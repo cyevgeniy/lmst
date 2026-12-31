@@ -28,10 +28,29 @@
   font-size: 1.1rem;
 }
 
-/* A block with a text that indicates that the status was boosted */
-.status .boostedText {
-  margin-bottom: 8px;
+.status .boostedStatus {
+  margin-top: 12px;
+  padding-left: min(6vw, 24px);
+}
+
+.status .booster {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 14px;
   color: var(--text-color-secondary);
+}
+
+.status .booster a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-color);
+  font-size: 16px;
+  text-decoration: none;
+}
+
+.status .booster a:hover {
+  text-decoration: underline;
 }
 
 /* A header block of a status, with avatar, username and status date */
@@ -74,6 +93,7 @@
 
 /* Status creation date */
 .status .createDate {
+  white-space: nowrap;
   color: var(--text-color-secondary);
   font-style: italic;
   margin-left: auto;

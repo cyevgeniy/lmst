@@ -28,17 +28,12 @@ export function LStatus(opts: StatusProps) {
   } = opts
 
   let _status = status.reblog ?? status,
-    isReblogged = Boolean(status.reblog),
-    renderedStatus = status,
-    createDate = fmtDate(renderedStatus.created_at) ?? '',
-    avatar = LAvatar({ img: _status.account.avatar }),
     statusButtons = LStatusButtons({
       status,
       permissions,
       ...statuButtonsHandlers,
     }),
     attachments = !_status.sensitive ? getAttachmentsEl() : undefined,
-    dispName = renderedStatus.account.display_name,
     sensitiveButton = LButton({
       className: 'showSensitiveContent',
       text: 'Show sensitive content',
@@ -48,8 +43,8 @@ export function LStatus(opts: StatusProps) {
   function onShowSensitiveClick() {
     let attachments = getAttachmentsEl()
     _status.content &&
-      el.insertBefore(content(_status.content, _status.mentions), sensitiveEl!)
-    attachments && el.insertBefore(attachments, sensitiveEl!)
+      sensitiveEl!.before(content(_status.content, _status.mentions))
+    if (attachments) sensitiveEl!.before(attachments)
     sensitiveEl!.remove()
   }
 
@@ -57,7 +52,28 @@ export function LStatus(opts: StatusProps) {
     ? div('sensitiveContent', [sensitiveButton.el])
     : undefined
 
-  let avatarLink = LProfileLink(_status.account, [avatar.el])
+  function header(post: Status) {
+    let { account } = post
+    let name = span(
+      'profileName',
+      account.display_name || (post.reblog ? account.acct : ''),
+    )
+    return div('header', [
+      LProfileLink(account, [LAvatar({ img: account.avatar }).el]),
+      div('profileInfo', [
+        post.reblog
+          ? div('booster', [
+              LProfileLink(account, [name]),
+              span('', ' boosted'),
+            ])
+          : name,
+        a('profileLink', webUrl(account.url), account.acct),
+      ]),
+      post === status
+        ? span('createDate', fmtDate(post.created_at))
+        : undefined,
+    ])
+  }
 
   function onStatusClick(e: MouseEvent) {
     let el = (e.composedPath() as HTMLElement[]).find((el) =>
@@ -70,12 +86,6 @@ export function LStatus(opts: StatusProps) {
   let statusContent = _status.sensitive
     ? undefined
     : content(_status.content, _status.mentions)
-
-  let linkToAccount = a(
-    'profileLink',
-    webUrl(_status.account?.url),
-    _status.account?.acct || '',
-  )
 
   function getAttachmentsEl(): HTMLElement | undefined {
     let mediaCnt = _status.media_attachments.length,
@@ -129,6 +139,13 @@ export function LStatus(opts: StatusProps) {
     else return undefined
   }
 
+  let post = [
+    header(_status),
+    statusContent,
+    _status.sensitive ? sensitiveEl : attachments,
+    statusButtons.el,
+  ]
+
   let el = h(
     'div',
     {
@@ -138,25 +155,11 @@ export function LStatus(opts: StatusProps) {
       },
       onClick: onStatusClick,
       onKeypress: (e) => {
-        if (e.key === 'Enter') onContentClick?.(_status)
+        if (e.key === 'Enter' && e.target === e.currentTarget)
+          onContentClick?.(_status)
       },
     },
-    [
-      isReblogged
-        ? div('boostedText', [span('', `${dispName} boosted: `)])
-        : undefined,
-      div('header', [
-        avatarLink,
-        div('profileInfo', [
-          span('profileName', `${_status.account?.display_name || ''}`),
-          linkToAccount,
-        ]),
-        span('createDate', `${createDate}`),
-      ]),
-      statusContent,
-      _status.sensitive ? sensitiveEl : attachments,
-      statusButtons.el,
-    ],
+    status.reblog ? [header(status), div('boostedStatus', post)] : post,
   )
 
   return {

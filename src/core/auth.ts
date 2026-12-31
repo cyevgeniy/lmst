@@ -1,14 +1,22 @@
 import { fetchJson } from '../utils/fetch'
 import { current, save, session } from './config'
 
-let redirect_uri =
-  (import.meta.env.VITE_BASE_URL || location.origin).replace(/\/$/, '') +
-  '/oauth'
+let base = (import.meta.env.VITE_BASE_URL || location.origin).replace(/\/$/, '')
+
+function redirectUri(origin: string) {
+  return base + '/oauth/' + encodeURIComponent(new URL(origin).host)
+}
+
+// Mastodon discovery can spell the root issuer with or without a slash.
+// Preserve the exact published spelling for the authorization response.
+function validIssuer(origin: string, issuer: string) {
+  return issuer === origin || issuer === origin + '/'
+}
 let scope = 'read write:statuses write:media write:follows write:notifications'
 let pending = 'lmst-login'
 
 function registrationKey(origin: string) {
-  return 'lmst-app:' + origin + ' ' + redirect_uri
+  return 'lmst-app:' + origin + ' ' + redirectUri(origin)
 }
 
 function registration(origin: string) {
@@ -28,7 +36,7 @@ async function registerApp(origin: string) {
 
   let { client_id, client_secret } = await post(origin + '/api/v1/apps', {
     client_name: 'lmst',
-    redirect_uris: redirect_uri,
+    redirect_uris: redirectUri(origin),
     scopes: scope,
   })
   if (!client_id || !client_secret) throw Error()
@@ -70,13 +78,15 @@ function post(url: string, params: Record<string, string>) {
 }
 
 export async function authorizationUrl(input: string) {
-  if (new URL(redirect_uri).origin !== location.origin) throw Error()
   let origin = normalize(input)
+  let redirect_uri = redirectUri(origin)
+  if (new URL(redirect_uri).origin !== location.origin) throw Error()
   let metadata = await fetchJson(
     origin + '/.well-known/oauth-authorization-server',
     { redirect: 'error' },
   )
   if (
+    !validIssuer(origin, metadata.issuer) ||
     !Array.isArray(metadata.code_challenge_methods_supported) ||
     !metadata.code_challenge_methods_supported.includes('S256')
   )
@@ -92,6 +102,9 @@ export async function authorizationUrl(input: string) {
     pending,
     JSON.stringify({
       origin,
+      issuer: metadata.issuer,
+      requireIss:
+        metadata.authorization_response_iss_parameter_supported === true,
       redirect_uri,
       client_id,
       state,
@@ -119,6 +132,7 @@ export async function exchange(query: URLSearchParams) {
   sessionStorage.removeItem(pending)
   let tx = JSON.parse(raw || 'null')
   let code = query.get('code')
+  let issuers = query.getAll('iss')
   if (
     session ||
     !code ||
@@ -126,13 +140,16 @@ export async function exchange(query: URLSearchParams) {
     !tx?.state ||
     tx.state !== query.get('state') ||
     !(tx.expires > Date.now()) ||
-    tx.redirect_uri !== redirect_uri ||
     !tx.code_verifier ||
     normalize(tx.origin) !== tx.origin ||
-    (query.has('iss') && new URL(query.get('iss')!).origin !== tx.origin)
+    tx.redirect_uri !== redirectUri(tx.origin) ||
+    tx.redirect_uri !== location.origin + location.pathname ||
+    !validIssuer(tx.origin, tx.issuer) ||
+    issuers.length > 1 ||
+    ((tx.requireIss || issuers.length) && issuers[0] !== tx.issuer)
   )
     throw Error()
-  let { origin, client_id, code_verifier } = tx
+  let { origin, client_id, code_verifier, redirect_uri } = tx
   let app = registration(origin)
   if (!app || app.client_id !== client_id) throw Error()
   let { access_token, token_type } = await post(origin + '/oauth/token', {

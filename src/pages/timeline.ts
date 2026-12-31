@@ -38,8 +38,6 @@ export function createTimelinePage(root: HTMLElement) {
   hide(noMoreDataText)
   hide(timelineNotice)
 
-  homeTimeline.onClearStatuses = statusesList.clearStatuses
-
   let timelineContainer = h('div', { className: 'timeline-container' }, [
       timelineNotice,
       statusesListEl,

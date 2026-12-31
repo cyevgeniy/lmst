@@ -2,7 +2,7 @@ import { Search } from '../types/shared'
 import { fetchJson } from '../utils/fetch'
 import { createSignal } from '../utils/signal'
 import { searchParams } from '../utils/url'
-import { appConfig } from './config'
+import { server } from './config'
 
 type SearchParams = {
   q: string
@@ -15,8 +15,6 @@ export function createSearchManager() {
     offset = 0,
     _noMoreData = false,
     loading = createSignal(false)
-
-  let { server } = appConfig
 
   function resetOffset() {
     offset = 0
@@ -31,7 +29,7 @@ export function createSearchManager() {
 
     try {
       loading(true)
-      res = await fetchJson(`${server()}/api/v2/search?${q}`, {
+      res = await fetchJson(`${server}/api/v2/search?${q}`, {
         withCredentials: true,
       })
 

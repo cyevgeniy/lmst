@@ -3,7 +3,7 @@ import type { Context, MediaAttachment, Status } from '../types/shared'
 import { fail, success, type ApiResult } from '../utils/api'
 import { logErr } from '../utils/errors'
 import { fetchJson } from '../utils/fetch'
-import { appConfig } from './config'
+import { server } from './config'
 import { user, isLoaded as isUserLoaded } from './user'
 
 export interface StatusPermissions {
@@ -18,13 +18,13 @@ type StatusId = Status['id']
  * @param status Status
  * @returns A URL string for the status object
  */
-function getLinkToStatus(status: Status): string {
-  let _server = appConfig.server().slice(8)
-  return `/status/${_server}/${status.account.acct}/${status.id}`
+function getLinkToStatus(status: Status, origin: string): string {
+  let _server = origin.slice(8)
+  return `/status/${_server}/${encodeURIComponent(status.account.acct)}/${encodeURIComponent(status.id)}`
 }
 
-export function navigateToStatus(status: Status): void {
-  lRouter.navigateTo(getLinkToStatus(status))
+export function navigateToStatus(status: Status, origin = server): void {
+  lRouter.navigateTo(getLinkToStatus(status, origin))
 }
 
 async function uploadFile(file: File): Promise<MediaAttachment | undefined> {
@@ -32,14 +32,11 @@ async function uploadFile(file: File): Promise<MediaAttachment | undefined> {
   body.append('file', file)
 
   try {
-    return await fetchJson<MediaAttachment>(
-      `${appConfig.server()}/api/v2/media`,
-      {
-        method: 'post',
-        withCredentials: true,
-        body,
-      },
-    )
+    return await fetchJson<MediaAttachment>(`${server}/api/v2/media`, {
+      method: 'post',
+      withCredentials: true,
+      body,
+    })
   } catch {
     // we want to return undefined in such cases
   }
@@ -49,7 +46,7 @@ async function uploadFile(file: File): Promise<MediaAttachment | undefined> {
 async function uploadFiles(files: File[]): Promise<string[]> {
   let proms: Promise<MediaAttachment | undefined>[] = []
 
-  for (const f of files) proms.push(uploadFile(f))
+  for (let f of files) proms.push(uploadFile(f))
 
   // @ts-expect-error don't add type guard to the filter for size limit reasons
   return (await Promise.allSettled(proms))
@@ -67,7 +64,7 @@ export async function postStatus(params: {
 
   let payload = new FormData()
   payload.append('status', params.statusText)
-  for (const id of mediaIds) payload.append('media_ids[]', id)
+  for (let id of mediaIds) payload.append('media_ids[]', id)
 
   params.in_reply_to_id &&
     payload.append('in_reply_to_id', params.in_reply_to_id)
@@ -75,14 +72,11 @@ export async function postStatus(params: {
   params.sensitive && payload.append('sensitive', params.sensitive.toString())
 
   try {
-    let resp = await fetchJson<Status>(
-      `${appConfig.server()}/api/v1/statuses`,
-      {
-        method: 'post',
-        withCredentials: true,
-        body: payload,
-      },
-    )
+    let resp = await fetchJson<Status>(`${server}/api/v1/statuses`, {
+      method: 'post',
+      withCredentials: true,
+      body: payload,
+    })
 
     return success(resp)
   } catch (e: unknown) {
@@ -94,7 +88,7 @@ export async function boostStatus(id: StatusId): Promise<void> {
   if (!isUserLoaded()) return
 
   try {
-    await fetchJson(`${appConfig.server()}/api/v1/statuses/${id}/reblog`, {
+    await fetchJson(`${server}/api/v1/statuses/${id}/reblog`, {
       method: 'post',
       withCredentials: true,
     })
@@ -107,7 +101,7 @@ export async function unboostStatus(id: StatusId): Promise<void> {
   if (!isUserLoaded()) return
 
   try {
-    await fetchJson(`${appConfig.server()}/api/v1/statuses/${id}/unreblog`, {
+    await fetchJson(`${server}/api/v1/statuses/${id}/unreblog`, {
       method: 'post',
       withCredentials: true,
     })
@@ -118,7 +112,7 @@ export async function unboostStatus(id: StatusId): Promise<void> {
 
 export async function deleteStatus(id: StatusId) {
   try {
-    await fetchJson(`${appConfig.server()}/api/v1/statuses/${id}`, {
+    await fetchJson(`${server}/api/v1/statuses/${id}`, {
       method: 'DELETE',
       withCredentials: true,
     })
@@ -132,8 +126,8 @@ export async function getStatus(
   opts?: { server?: string },
 ): Promise<ApiResult<Status>> {
   try {
-    const resp = await fetchJson<Status>(
-      `${opts?.server ?? appConfig.server()}/api/v1/statuses/${id}`,
+    let resp = await fetchJson<Status>(
+      `${opts?.server ?? server}/api/v1/statuses/${id}`,
     )
 
     return success(resp)
@@ -150,7 +144,7 @@ export async function getStatusContext(
 
   try {
     let resp = await fetch(
-      `${opts?.server ?? appConfig.server()}/api/v1/statuses/${id}/context`,
+      `${opts?.server ?? server}/api/v1/statuses/${id}/context`,
     )
 
     if (resp.status !== 200) throw new Error('Context was not fetched')
@@ -164,7 +158,7 @@ export async function getStatusContext(
 }
 
 export function ownStatus(s: Status) {
-  return user().acct === s.account.acct
+  return user()?.acct === s.account.acct
 }
 
 export function getPermissions(status: Status): StatusPermissions {

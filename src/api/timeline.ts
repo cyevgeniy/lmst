@@ -3,7 +3,7 @@ import { ApiResult, fail, getQueryParams, success } from '../utils/api'
 import { logErr } from '../utils/errors'
 import { fetchJson } from '../utils/fetch'
 
-export const PUBLIC_TIMELINE_AUTH_REQUIRED_MESSAGE =
+export let PUBLIC_TIMELINE_AUTH_REQUIRED_MESSAGE =
   'This server requires authentication to view the public timeline. Sign in to continue.'
 
 interface Access {

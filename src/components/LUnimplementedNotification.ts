@@ -20,7 +20,7 @@ export function LUnimplementedNotification(n: Notification) {
     }),
     el = h('div', null, [profileLink])
 
-  el.innerHTML += ' ' + txt
+  el.append(' ' + txt)
 
   return { el }
 }

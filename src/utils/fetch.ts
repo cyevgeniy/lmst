@@ -1,28 +1,20 @@
-import { getToken } from '../core/auth'
-
-function $fetch(
-  url: string,
-  opts: RequestInit & { withCredentials?: boolean } = {},
-): Promise<Response> {
-  let { withCredentials, headers = {}, ...init } = opts
-
-  if (withCredentials) {
-    headers = {
-      ...headers,
-      Authorization: `Bearer ${getToken()?.access_token ?? ''}`,
-    }
-  }
-
-  return fetch(url, { ...init, headers })
-}
+import { current, logout, session } from '../core/config'
 
 export async function fetchJson<T = any>(
   url: string,
   opts: RequestInit & { withCredentials?: boolean } = {},
 ): Promise<T> {
-  let res = await $fetch(url, opts)
-
-  if (res.ok) return await res.json()
-
-  throw new Error(await res.text())
+  let { withCredentials, ...init } = opts
+  if (withCredentials) {
+    if (!session || !current() || new URL(url).origin !== session.origin)
+      throw Error()
+    init.headers = { Authorization: 'Bearer ' + session.token }
+    init.redirect = 'error'
+  }
+  let res = await fetch(url, init)
+  if (withCredentials && res.status === 401) logout()
+  if (!res.ok) throw Error('HTTP ' + res.status)
+  let data = await res.json()
+  if (!current()) throw Error()
+  return data
 }

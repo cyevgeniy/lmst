@@ -5,7 +5,7 @@ export interface LoadMoreBtnProps {
   text: string
 }
 export function LLoadMoreBtn(props: LoadMoreBtnProps & HTMLEventHandler) {
-  const { text = 'Load more', onClick, ...handlers } = props
+  let { text = 'Load more', onClick, ...handlers } = props
 
   let loading = false,
     btn = LButton({

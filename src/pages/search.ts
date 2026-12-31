@@ -45,7 +45,7 @@ export function createSearchPage(root: HTMLElement) {
     let pLink = (e.target as any)?.closest('.profileItem'),
       acct = pLink?.getAttribute('data-acct')
 
-    acct && lRouter.navigateTo(`/profile/${acct}/`)
+    acct && lRouter.navigateTo(`/profile/${encodeURIComponent(acct)}/`)
   })
 
   // let sm = createSearchManager()
@@ -93,7 +93,7 @@ export function createSearchPage(root: HTMLElement) {
     slist.clearStatuses()
 
     if (isTag(input.value)) {
-      lRouter.navigateTo(`tags/${input.value.slice(1)}`)
+      lRouter.navigateTo(`/tags/${encodeURIComponent(input.value.slice(1))}`)
       input.value = ''
       loadMore.visible = false
       return

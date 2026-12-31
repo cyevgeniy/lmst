@@ -32,7 +32,7 @@ export function profileTimeline(): ProfileTimeline {
     if (!profileId) return []
 
     loading(true)
-    const res = await getStatuses(profileId, {
+    let res = await getStatuses(profileId, {
       max_id: maxId,
       exclude_reblogs: showBoosts() ? 'false' : 'true',
     })
@@ -61,7 +61,7 @@ export function profileTimeline(): ProfileTimeline {
   async function getAccount() {
     // Check whether profileId is a string
     if (!profileId && profileWebfinger()) {
-      const acc = await lookupAccount(profileWebfinger())
+      let acc = await lookupAccount(profileWebfinger())
       profileId = acc.id
 
       return acc

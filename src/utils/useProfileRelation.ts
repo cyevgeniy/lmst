@@ -1,13 +1,12 @@
-import { appConfig } from '../core/config'
+import { server } from '../core/config'
 import { getRelation } from '../api/account'
 import { fetchJson } from './fetch'
 import { Relationship, type Account } from '../types/shared'
 import { createSignal } from '../utils/signal'
 
 export function useProfileRelation() {
-  const relation = createSignal<Relationship | undefined>(undefined)
-  const loading = createSignal(false)
-  let { server } = appConfig
+  let relation = createSignal<Relationship | undefined>(undefined)
+  let loading = createSignal(false)
 
   /**
    * Depending on current relationship, this function
@@ -18,7 +17,7 @@ export function useProfileRelation() {
     try {
       loading(true)
       let res = await fetchJson<Relationship>(
-        `${server()}/api/v1/accounts/${id}/${endpoint}`,
+        `${server}/api/v1/accounts/${id}/${endpoint}`,
         {
           method: 'POST',
           withCredentials: true,
@@ -34,7 +33,7 @@ export function useProfileRelation() {
   }
 
   async function updateRelation(id: Account['id']) {
-    const rel = await getRelation(id)
+    let rel = await getRelation(id)
 
     relation(rel.ok ? rel.value : undefined)
   }

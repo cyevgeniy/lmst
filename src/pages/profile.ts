@@ -67,14 +67,14 @@ export function createProfilePage(
   async function loadStatuses() {
     // xxx: check for errors here or in profileManager and return an
     // empty array?
-    const statuses = await pm.loadStatuses()
+    let statuses = await pm.loadStatuses()
 
     statusesList.addStatuses(statuses)
   }
 
   async function onBoostsChange() {
     pm.showBoosts(boostsCheckbox.checked)
-    const statuses = await pm.reloadStatuses()
+    let statuses = await pm.reloadStatuses()
     statusesList.replaceStatuses(statuses)
   }
 

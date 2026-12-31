@@ -11,7 +11,7 @@ type StatusButtonsProps = {
   permissions: ActionPermissions
 } & StatusEventHandlers
 
-const BOOSTED_CLASS = 'boosted'
+let BOOSTED_CLASS = 'boosted'
 
 export function LStatusButtons(props: StatusButtonsProps) {
   let status = props.status.reblog ?? props.status
@@ -49,7 +49,7 @@ export function LStatusButtons(props: StatusButtonsProps) {
   canBoost && (boostBtn = createBoostBtn())
   canDelete && (deleteBtn = createDeleteBtn())
 
-  const el = div('status-buttons', [boostBtn, deleteBtn])
+  let el = div('status-buttons', [boostBtn, deleteBtn])
 
   function onBoostClick() {
     props.onBoost?.(status, !status.reblogged)

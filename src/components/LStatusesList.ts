@@ -1,3 +1,4 @@
+import { server } from '../core/config'
 import type { Status } from '../types/shared.d.ts'
 import { LStatus } from './LStatus'
 import { div, ElLike } from '../utils/dom'
@@ -12,6 +13,7 @@ import {
 type StatusesListProps = {
   root: HTMLElement
   statuses: Status[]
+  server?: string
 }
 
 export function LStatusesList(props: StatusesListProps) {
@@ -31,13 +33,15 @@ export function LStatusesList(props: StatusesListProps) {
     else unboostStatus(s.id)
   }
 
-  let onContentClick = (s: Status) => navigateToStatus(s),
+  let onContentClick = (s: Status) => navigateToStatus(s, props.server),
     clearStatuses = () => (el.innerHTML = '')
 
   function addStatuses(statuses: Status[]) {
     let fragment = document.createDocumentFragment()
     for (let status of statuses) {
-      let permissions = getPermissions(status)
+      // Status IDs are local to the API server that returned them.
+      let permissions =
+        props.server && props.server !== server ? {} : getPermissions(status)
 
       let statusComp = LStatus({
         status,

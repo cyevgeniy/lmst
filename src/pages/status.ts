@@ -1,6 +1,7 @@
-import { childs, div, h, hide, show } from '../utils/dom'
+import { server as home } from '../core/config'
+import { childs, div, h } from '../utils/dom'
 import { on } from '../utils/signal'
-import { user, isLoaded as isUserLoaded } from '../core/user'
+import { isLoaded as isUserLoaded } from '../core/user'
 import { Status } from '../types/shared'
 import { LStatus } from '../components/LStatus'
 import { LStatusesList } from '../components/LStatusesList'
@@ -23,6 +24,7 @@ export function createStatusPage(
     descendantsRoot = div('status-descendants'),
     statusesList = LStatusesList({
       root: descendantsRoot,
+      server,
       statuses: [],
     }),
     statusRoot = div(''),
@@ -50,12 +52,12 @@ export function createStatusPage(
       cleanText()
     },
     onInput = (e: Event) => {
-      const area = e.target as HTMLTextAreaElement
+      let area = e.target as HTMLTextAreaElement
       text(area.value)
     }
 
   async function addReplyBlock() {
-    if (!isUserLoaded()) return
+    if (!isUserLoaded() || server !== home) return
 
     replyTextArea = h('textarea', {
       attrs: {
@@ -73,7 +75,7 @@ export function createStatusPage(
         if (!text() || !status) return
 
         postAvailable(false)
-        const res = await postStatus({
+        let res = await postStatus({
           statusText: `@${status.account.acct} ${replyTextArea.value}`,
           files: files(),
           in_reply_to_id: statusId,
@@ -104,13 +106,8 @@ export function createStatusPage(
     ])
   }
 
-  on(user, (_) => {
-    if (!isUserLoaded()) hide(replyToStatus)
-    else show(replyToStatus)
-  })
-
   async function loadStatus() {
-    const resp = await getStatus(statusId, {
+    let resp = await getStatus(statusId, {
       server: server,
     })
     status = resp.ok ? resp.value : undefined
@@ -121,7 +118,7 @@ export function createStatusPage(
   async function loadDescendants() {
     statusesList.clearStatuses()
 
-    const res = await getStatusContext(statusId, {
+    let res = await getStatusContext(statusId, {
       server: server,
     })
     if (res.ok) statusesList.addStatuses(res.value.descendants)
@@ -129,7 +126,7 @@ export function createStatusPage(
 
   function renderStatus() {
     if (status) {
-      const st = LStatus({
+      let st = LStatus({
         status: status,
         singleView: true,
       })

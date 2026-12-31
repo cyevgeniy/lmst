@@ -1,50 +1,54 @@
-import { store as localStore } from './store'
-import { createSignal, on } from '../utils/signal'
-import type { Signal } from '../utils/signal'
+// One immutable session per document. A change discards the whole UI, including
+// cached pages, file inputs and subscriptions, before another account is used.
+let key = 'lmst-session'
+let snapshot = localStorage.getItem(key)
+interface Session {
+  origin: string
+  token: string
+}
+function read(): Session | undefined {
+  try {
+    let value = JSON.parse(snapshot || 'null')
+    if (
+      typeof value?.token === 'string' &&
+      value.token.trim() &&
+      value.origin.startsWith('https://') &&
+      new URL(value.origin).origin === value.origin
+    )
+      return value
+  } catch {
+    /* Treat corrupt storage as signed out. */
+  }
+}
+export let session = read()
+export let server = session?.origin ?? 'https://mstdn.social'
 
-export interface AppConfig {
-  /**
-   * Current server
-   */
-  server: Signal<string>
-
-  /**
-   * A client name
-   */
-  clientName: string
-
-  /**
-   * Link to the source code repository
-   */
-  repo: string
-
-  /**
-   * Base url of the app
-   */
-  baseUrl: string
+export function current() {
+  return snapshot === localStorage.getItem(key)
 }
 
-// TODO: move to .env
-const DEFAULT_SERVER = 'https://mstdn.social'
-const SERVER_KEY = 'server'
-
-let _server = createSignal('')
-
-on(_server, (newValue) => {
-  localStore.setItem(SERVER_KEY, newValue)
-})
-
-function load() {
-  _server(localStore.getItem(SERVER_KEY) ?? DEFAULT_SERVER)
+export function reset() {
+  sessionStorage.removeItem('lmst-login')
+  document.body.replaceChildren()
+  location.replace('/')
 }
 
-export let appConfig: AppConfig = {
-  clientName: 'lmst',
-  repo: import.meta.env.VITE_REPOSITORY_URL,
-  baseUrl: import.meta.env.VITE_BASE_URL,
-  get server() {
-    if (!_server()) load()
+export function logout() {
+  if (current()) localStorage.removeItem(key)
+  reset()
+}
 
-    return _server
-  },
+export function save(origin: string, token: string) {
+  if (current()) localStorage.setItem(key, JSON.stringify({ origin, token }))
+}
+
+export function watchSession() {
+  for (let name of ['token', 'appInfo', 'server', 'user'])
+    localStorage.removeItem('lmst-' + name)
+  function check() {
+    if (!current()) reset()
+  }
+  addEventListener('storage', check)
+  addEventListener('pageshow', check)
+  check()
 }
